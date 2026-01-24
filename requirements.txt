@@ -1,6 +1,4 @@
-real-estate-investment-advisor/
-│
-├── streamlit_app.py        ✅ (NO spaces)
-├── best_classifier_model.pkl
-├── requirements.txt
-└── README.md
+streamlit
+pandas
+numpy
+scikit-learn

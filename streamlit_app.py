@@ -1,92 +1,57 @@
 import streamlit as st
-import pandas as pd
 import numpy as np
 import joblib
 import os
 
-# -----------------------------
-# Page Configuration
-# -----------------------------
+# ---------------- Page Config ----------------
 st.set_page_config(
     page_title="Real Estate Investment Advisor",
     page_icon="🏠",
-    layout="wide"
+    layout="centered"
 )
 
 st.title("🏠 Real Estate Investment Advisor")
-st.write("Analyze property investment potential using a trained ML model.")
 
-# -----------------------------
-# Utility: Safe Model Loader
-# -----------------------------
-@st.cache_resource(show_spinner="Loading ML model...")
+# ---------------- Debug Info ----------------
+st.write("✅ App started successfully")
+
+# ---------------- Model Loader ----------------
+@st.cache_resource
 def load_model():
+    if not os.path.exists("model.pkl"):
+        st.error("❌ model.pkl file not found in repository")
+        st.stop()
+
     try:
-        model_path = "model.pkl"   # make sure this file exists in repo
-        model = joblib.load(model_path)
+        model = joblib.load("model.pkl")
         return model
     except Exception as e:
-        st.error(f"❌ Error loading model: {e}")
-        return None
+        st.error("❌ Model loading failed")
+        st.code(str(e))
+        st.stop()
 
-
-@st.cache_data(show_spinner="Loading dataset...")
-def load_data():
-    try:
-        data = pd.read_csv("data.csv")  # optional dataset
-        return data
-    except:
-        return None
-
-
-# -----------------------------
-# Load model
-# -----------------------------
 model = load_model()
 
-if model is None:
-    st.stop()
+# ---------------- User Inputs ----------------
+st.subheader("Enter Property Details")
 
-# -----------------------------
-# Sidebar Inputs
-# -----------------------------
-st.sidebar.header("📊 Property Details")
+area = st.number_input("Area (sq ft)", 200, 10000, 1200)
+bedrooms = st.number_input("Bedrooms", 1, 10, 2)
+bathrooms = st.number_input("Bathrooms", 1, 10, 2)
+location_score = st.slider("Location Score", 1, 10, 7)
+property_age = st.number_input("Property Age (years)", 0, 100, 5)
 
-area = st.sidebar.number_input("Area (sq ft)", min_value=200, max_value=10000, value=1200)
-bedrooms = st.sidebar.number_input("Bedrooms", min_value=1, max_value=10, value=2)
-bathrooms = st.sidebar.number_input("Bathrooms", min_value=1, max_value=10, value=2)
-location_score = st.sidebar.slider("Location Score (1-10)", 1, 10, 7)
-property_age = st.sidebar.number_input("Property Age (years)", min_value=0, max_value=100, value=5)
-
-# -----------------------------
-# Prediction
-# -----------------------------
-if st.sidebar.button("🔮 Predict Investment Value"):
-
-    input_data = np.array([[area, bedrooms, bathrooms, location_score, property_age]])
-
+# ---------------- Prediction ----------------
+if st.button("Predict Price"):
     try:
-        prediction = model.predict(input_data)[0]
+        features = np.array([[area, bedrooms, bathrooms, location_score, property_age]])
+        prediction = model.predict(features)
 
-        st.success("✅ Prediction Successful!")
-        st.metric(label="Estimated Property Value", value=f"₹ {prediction:,.2f}")
+        st.success("✅ Prediction Successful")
+        st.metric("Estimated Property Value", f"₹ {prediction[0]:,.2f}")
 
     except Exception as e:
-        st.error(f"❌ Prediction Error: {e}")
+        st.error("❌ Prediction failed")
+        st.code(str(e))
 
-# -----------------------------
-# Optional Data Preview
-# -----------------------------
-st.subheader("📁 Dataset Preview")
-
-data = load_data()
-if data is not None:
-    st.dataframe(data.head())
-else:
-    st.info("Dataset not found. Upload `data.csv` to preview data.")
-
-# -----------------------------
-# Footer
-# -----------------------------
-st.markdown("---")
-st.caption("Built with ❤️ using Streamlit & Machine Learning")
+st.caption("Built with Streamlit & Machine Learning")

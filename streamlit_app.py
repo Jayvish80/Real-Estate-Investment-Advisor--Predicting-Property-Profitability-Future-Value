@@ -1,71 +1,92 @@
 import streamlit as st
 import pandas as pd
-import pickle
-from pathlib import Path
+import numpy as np
+import joblib
+import os
 
-# ────────────────────────────────────────────────────────
-# Page configuration
-# ────────────────────────────────────────────────────────
+# -----------------------------
+# Page Configuration
+# -----------------------------
 st.set_page_config(
     page_title="Real Estate Investment Advisor",
     page_icon="🏠",
-    layout="centered"
+    layout="wide"
 )
 
 st.title("🏠 Real Estate Investment Advisor")
+st.write("Analyze property investment potential using a trained ML model.")
 
-# ────────────────────────────────────────────────────────
-# Load model safely
-# ────────────────────────────────────────────────────────
-@st.cache_resource
+# -----------------------------
+# Utility: Safe Model Loader
+# -----------------------------
+@st.cache_resource(show_spinner="Loading ML model...")
 def load_model():
-    model_file = Path(__file__).parent / "best_classifier_model.pkl"
-    
-    if not model_file.exists():
-        st.error("❌ Model file not found. Make sure best_classifier_model.pkl is in the same folder.")
-        return None
-
     try:
-        with open(model_file, "rb") as f:
-            model = pickle.load(f)
+        model_path = "model.pkl"   # make sure this file exists in repo
+        model = joblib.load(model_path)
         return model
     except Exception as e:
-        st.error(f"❌ Unable to load model: {e}")
+        st.error(f"❌ Error loading model: {e}")
         return None
 
+
+@st.cache_data(show_spinner="Loading dataset...")
+def load_data():
+    try:
+        data = pd.read_csv("data.csv")  # optional dataset
+        return data
+    except:
+        return None
+
+
+# -----------------------------
+# Load model
+# -----------------------------
 model = load_model()
 
 if model is None:
     st.stop()
 
-# ────────────────────────────────────────────────────────
-# User inputs
-# ────────────────────────────────────────────────────────
-st.sidebar.header("📊 Property Inputs")
+# -----------------------------
+# Sidebar Inputs
+# -----------------------------
+st.sidebar.header("📊 Property Details")
 
-price = st.sidebar.number_input("Price (in Lakhs)", min_value=0.0, step=1.0)
-size_sqft = st.sidebar.number_input("Size (Sq Ft)", min_value=0.0, step=10.0)
-bhk = st.sidebar.selectbox("BHK", [1, 2, 3, 4, 5])
-amenities = st.sidebar.slider("Amenities Score", 0, 10, 5)
+area = st.sidebar.number_input("Area (sq ft)", min_value=200, max_value=10000, value=1200)
+bedrooms = st.sidebar.number_input("Bedrooms", min_value=1, max_value=10, value=2)
+bathrooms = st.sidebar.number_input("Bathrooms", min_value=1, max_value=10, value=2)
+location_score = st.sidebar.slider("Location Score (1-10)", 1, 10, 7)
+property_age = st.sidebar.number_input("Property Age (years)", min_value=0, max_value=100, value=5)
 
-# ────────────────────────────────────────────────────────
-# Run prediction
-# ────────────────────────────────────────────────────────
-if st.sidebar.button("Predict"):
-    input_df = pd.DataFrame([{
-        "Price_in_Lakhs": price,
-        "Size_in_SqFt": size_sqft,
-        "BHK": bhk,
-        "Amenities": amenities
-    }])
+# -----------------------------
+# Prediction
+# -----------------------------
+if st.sidebar.button("🔮 Predict Investment Value"):
+
+    input_data = np.array([[area, bedrooms, bathrooms, location_score, property_age]])
 
     try:
-        prediction = model.predict(input_df)[0]
-    except Exception as e:
-        st.error(f"❌ Prediction error: {e}")
-        st.stop()
+        prediction = model.predict(input_data)[0]
 
-    if prediction == 1:
-        st.success("✅ Good Investment")
-    else:
-        st.warning("⚠️ Not a Good Investment")
+        st.success("✅ Prediction Successful!")
+        st.metric(label="Estimated Property Value", value=f"₹ {prediction:,.2f}")
+
+    except Exception as e:
+        st.error(f"❌ Prediction Error: {e}")
+
+# -----------------------------
+# Optional Data Preview
+# -----------------------------
+st.subheader("📁 Dataset Preview")
+
+data = load_data()
+if data is not None:
+    st.dataframe(data.head())
+else:
+    st.info("Dataset not found. Upload `data.csv` to preview data.")
+
+# -----------------------------
+# Footer
+# -----------------------------
+st.markdown("---")
+st.caption("Built with ❤️ using Streamlit & Machine Learning")
